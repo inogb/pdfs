@@ -55,7 +55,7 @@ jobs:
           fi
 
 
-          - name: Find changed PDFs and convert to JSON
+       - name: Find changed PDFs and convert to JSON
         run: |
           mkdir -p data/json
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
