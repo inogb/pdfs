@@ -53,3 +53,45 @@ jobs:
             git commit -m "chore: generate JSON from updated PDFs [skip ci]"
             git push
           fi
+
+
+          - name: Find changed PDFs and convert to JSON
+        run: |
+          mkdir -p data/json
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            FILES=$(find pdfs -type f -name "*.pdf")
+          else
+            FILES=$(git diff --name-only --diff-filter=AMR HEAD~1 HEAD -- 'pdfs/**/*.pdf' || true)
+          fi
+
+          for pdf in $FILES; do
+            if [ -f "$pdf" ]; then
+              python scripts/pdf_to_json.py "$pdf" "data/json"
+            fi
+          done
+
+      - name: Update data/json/manifest.json
+        run: |
+          python -c '
+          import json, pathlib
+          json_dir = pathlib.Path("data/json")
+          json_dir.mkdir(parents=True, exist_ok=True)
+          files = sorted(
+              p.name for p in json_dir.glob("*.json")
+              if p.name != "manifest.json"
+          )
+          (json_dir / "manifest.json").write_text(
+              json.dumps(files, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8"
+          )
+          '
+
+      - name: Commit generated JSON files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: generate JSON and update manifest [skip ci]"
+            git push
+          fi
