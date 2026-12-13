@@ -70,19 +70,36 @@ jobs:
             fi
           done
 
-      - name: Update data/json/manifest.json
+     - name: Update data/json/manifest.json
         run: |
           python -c '
+          from datetime import datetime, timezone
           import json, pathlib
+
           json_dir = pathlib.Path("data/json")
           json_dir.mkdir(parents=True, exist_ok=True)
-          files = sorted(
-              p.name for p in json_dir.glob("*.json")
-              if p.name != "manifest.json"
-          )
+          items = []
+
+          for p in sorted(json_dir.glob("*.json")):
+              if p.name == "manifest.json":
+                  continue
+              data = json.loads(p.read_text(encoding="utf-8"))
+              doc_id = data.get("document_id") or p.stem
+              items.append({
+                  "file": p.name,
+                  "document_id": doc_id,
+                  "title": data.get("title") or doc_id,
+                  "source_pdf": data.get("source_pdf", f"pdfs/{p.stem}.pdf"),
+                  "page_count": data.get("page_count", 0),
+                  "block_count": len(data.get("blocks", [])),
+                  "updated_at": datetime.fromtimestamp(
+                      p.stat().st_mtime, tz=timezone.utc
+                  ).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              })
+
           (json_dir / "manifest.json").write_text(
-              json.dumps(files, ensure_ascii=False, indent=2) + "\n",
-              encoding="utf-8"
+              json.dumps(items, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
           )
           '
 
