@@ -47,3 +47,43 @@ if __name__ == "__main__":
     if len(sys.argv) < 3:
         sys.exit(1)
     convert_pdf_to_json(sys.argv[1], sys.argv[2])
+
+
+from datetime import datetime, timezone
+import json
+import pathlib
+
+
+def update_manifest(out_dir: pathlib.Path, source_pdf: pathlib.Path | None = None) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    items = []
+
+    for json_path in sorted(out_dir.glob("*.json")):
+        if json_path.name == "manifest.json":
+            continue
+
+        data = json.loads(json_path.read_text(encoding="utf-8"))
+        doc_id = data.get("document_id") or json_path.stem
+        title = data.get("title") or doc_id
+
+        # 갱신 일시: 해당 JSON 파일의 mtime 기준 (또는 현재 UTC 시각)
+        updated_at = datetime.fromtimestamp(
+            json_path.stat().st_mtime, tz=timezone.utc
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        items.append({
+            "file": json_path.name,
+            "document_id": doc_id,
+            "title": title,
+            "source_pdf": data.get("source_pdf", f"pdfs/{json_path.stem}.pdf"),
+            "page_count": data.get("page_count", 0),
+            "block_count": len(data.get("blocks", [])),
+            "updated_at": updated_at,
+        })
+
+    items.sort(key=lambda x: x["title"])
+    manifest_path = out_dir / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(items, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
