@@ -3,7 +3,7 @@
     "file": "civil_law.json",
     "document_id": "civil_law",
     "title": "civil_law",
-    "source_pdf": "pdfs/civil_law.pdf",
+    "source_pdf": "../pdfs/civil_law.pdf",
     "page_count": 106,
     "block_count": 3889,
     "updated_at": "2026-12-16T06:14:50Z"
