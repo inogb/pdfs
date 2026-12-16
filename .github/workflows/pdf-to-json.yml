@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main"]
     paths:
-      - "pdfs/**/*.pdf"
+      - "../pdfs/*.pdf"
   workflow_dispatch:
 
 permissions:
@@ -50,7 +50,7 @@ jobs:
           from datetime import datetime, timezone
           import json, pathlib
 
-          json_dir = pathlib.Path("data/json")
+          json_dir = pathlib.Path("../data/json")
           json_dir.mkdir(parents=True, exist_ok=True)
           items = []
 
