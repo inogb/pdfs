@@ -16,12 +16,12 @@ let allBlocks = [];
 let currentPdfDoc = null;
 let currentPdfUrl = "";
 
-// 저장소 루트 기준 상대 경로 조정 (예: docs/ 폴더에서 서비스될 경우 ../data/json/)
+// docs/ 폴더에서 서비스될 경우 저장소 루트 기준 상대 경로
 const JSON_BASE_PATH = "../data/json";
 const ROOT_BASE_PATH = "..";
 
 function escapeHtml(str) {
-  return str
+  return String(str ?? "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
@@ -46,24 +46,65 @@ function buildSnippet(text, query) {
   return prefix + escapeHtml(slice).replace(regex, "<mark>$1</mark>") + suffix;
 }
 
+function normalizeManifest(raw) {
+  const arr = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  return arr
+    .map((entry) => {
+      if (typeof entry === "string") {
+        const stem = entry.replace(/\.json$/i, "");
+        return {
+          file: entry,
+          document_id: stem,
+          title: stem,
+          source_pdf: `pdfs/${stem}.pdf`,
+        };
+      }
+      if (entry && typeof entry === "object" && entry.file) {
+        const stem = String(entry.file).replace(/\.json$/i, "");
+        return {
+          file: entry.file,
+          document_id: entry.document_id || stem,
+          title: entry.title || entry.document_id || stem,
+          source_pdf: entry.source_pdf || `pdfs/${stem}.pdf`,
+        };
+      }
+      return null;
+    })
+    .filter(Boolean);
+}
+
 async function loadIndex() {
   try {
-    const res = await fetch(`${JSON_BASE_PATH}/manifest.json`);
-    if (!res.ok) throw new Error("manifest.json을 찾을 수 없습니다.");
-    const files = await res.json();
+    const manifestUrl = `${JSON_BASE_PATH}/manifest.json`;
+    const res = await fetch(manifestUrl);
+    if (!res.ok) {
+      throw new Error(`manifest.json 로드 실패 (${res.status} ${res.statusText})`);
+    }
+
+    const rawManifest = await res.json();
+    const entries = normalizeManifest(rawManifest);
+    if (entries.length === 0) {
+      throw new Error("manifest.json에 유효한 문서 항목이 없습니다.");
+    }
 
     const docsData = await Promise.all(
-      files.map(async (fileName) => {
-        const r = await fetch(`${JSON_BASE_PATH}/${fileName}`);
-        return r.json();
+      entries.map(async (meta) => {
+        const docUrl = `${JSON_BASE_PATH}/${meta.file}`;
+        const r = await fetch(docUrl);
+        if (!r.ok) {
+          throw new Error(`${meta.file} 로드 실패 (${r.status})`);
+        }
+        const doc = await r.json();
+        return { meta, doc };
       })
     );
 
-    allBlocks = docsData.flatMap((doc) =>
+    allBlocks = docsData.flatMap(({ meta, doc }) =>
       (doc.blocks || []).map((blk) => ({
         ...blk,
-        document_id: doc.document_id,
-        source_pdf: doc.source_pdf,
+        document_id: doc.document_id || meta.document_id,
+        doc_title: doc.title || meta.title,
+        source_pdf: doc.source_pdf || meta.source_pdf,
         text: blk.clean_text || blk.text || "",
       }))
     );
@@ -96,12 +137,12 @@ function renderResults(query) {
     div.className = "result-item";
     div.innerHTML = `
       <div class="result-meta">
-        <strong>${escapeHtml(item.document_id)}</strong> · ${item.page}페이지 · <a href="#page=${item.page}" onclick="event.preventDefault()">해당 영역 보기 →</a>
+        <strong>${escapeHtml(item.doc_title || item.document_id)}</strong> · ${item.page}페이지 · <a href="#page=${item.page}" onclick="event.preventDefault()">해당 영역 보기 →</a>
       </div>
       <div class="result-snippet">${buildSnippet(item.text, q)}</div>
     `;
     div.addEventListener("click", () => {
-      openPdfAtPage(item.source_pdf, item.page, q, item.document_id);
+      openPdfAtPage(item.source_pdf, item.page, q, item.doc_title || item.document_id);
     });
     resultsList.appendChild(div);
   });
