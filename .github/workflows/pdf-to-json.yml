@@ -31,7 +31,7 @@ jobs:
 
       - name: Find changed PDFs and convert to JSON
         run: |
-          mkdir -p data/json
+          mkdir -p ../data/json
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             FILES=$(find pdfs -type f -name "*.pdf")
           else
@@ -40,7 +40,7 @@ jobs:
 
           for pdf in $FILES; do
             if [ -f "$pdf" ]; then
-              python scripts/pdf_to_json.py "$pdf" "data/json"
+              python scripts/pdf_to_json.py "$pdf" "../data/json"
             fi
           done
 
